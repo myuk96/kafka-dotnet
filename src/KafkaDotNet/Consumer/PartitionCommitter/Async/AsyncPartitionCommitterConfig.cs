@@ -1,4 +1,4 @@
-namespace KafkaDotNet.Consumer.PartitionCommitter.AsyncPartitionCommitter;
+namespace KafkaDotNet.Consumer.PartitionCommitter.Async;
 
 public class AsyncPartitionCommitterConfig : CommitterConfiguration
 {

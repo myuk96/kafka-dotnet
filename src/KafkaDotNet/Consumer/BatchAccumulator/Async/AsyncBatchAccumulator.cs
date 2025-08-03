@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.Threading.Channels;
+using KafkaDotNet.Helpers;
 using KafkaDotNet.Workers;
 using KafkaDotNet.Workers.Abstractions;
+using Microsoft.Extensions.ObjectPool;
 
 namespace KafkaDotNet.Consumer.BatchAccumulator.Async;
 
@@ -9,9 +11,11 @@ public class AsyncBatchAccumulator<T> : RelayWorker<T>
 {
     private readonly AsyncBatchAccumulatorConfig _config;
     private readonly Func<T[], int, CancellationToken, Task> _onExecution;
+    private readonly ObjectPool<Signal> _signalPool = new DefaultObjectPool<Signal>(
+        new DefaultPooledObjectPolicy<Signal>(), maximumRetained: 100);
     private BatchExecutor<T>? _executor;
 
-    private Task<bool> _waitItemsTask = Task.FromResult(true);
+    private ValueTask<bool> _waitItemsTask = ValueTask.FromResult(true);
     private readonly ArrayPool<T> _arrayPool;
 
     public AsyncBatchAccumulator(AsyncBatchAccumulatorConfig config, IAsyncEnumerable<T> items,
@@ -26,7 +30,7 @@ public class AsyncBatchAccumulator<T> : RelayWorker<T>
     public override async ValueTask ActivateAsync(IWorkersFactory factory)
     {
         _executor = await factory.CreateAsync(() => new BatchExecutor<T>(_onExecution,
-            Channel.CreateBounded<(T[], int, TaskCompletionSource)>(
+            Channel.CreateBounded<(T[], int, Signal)>(
                 new BoundedChannelOptions(2)
                 {
                     AllowSynchronousContinuations = false,
@@ -39,7 +43,7 @@ public class AsyncBatchAccumulator<T> : RelayWorker<T>
         {
             await _executor.StopAsync();
             await StopAsync();
-        });
+        }, TaskContinuationOptions.RunContinuationsAsynchronously);
         
         await base.ActivateAsync(factory);
     }
@@ -48,16 +52,19 @@ public class AsyncBatchAccumulator<T> : RelayWorker<T>
     {
         try
         {
+            using var linger = new LingerSignal(_config.Linger);
+            
             var previousBatchProcessingTask = Task.CompletedTask;
-            var enumerator = input.GetAsyncEnumerator();
-            _waitItemsTask = enumerator.MoveNextAsync().AsTask();
+            
+            var enumerator = input.GetAsyncEnumerator(StoppingToken);
+            _waitItemsTask = enumerator.MoveNextAsync();
 
-            while (!StoppingToken.IsCancellationRequested && await _waitItemsTask.WaitAsync(StoppingToken))
+            while (!StoppingToken.IsCancellationRequested && await _waitItemsTask)
             {
                 var batch = _arrayPool.Rent(_config.MaxItems);
                 var lastItemIndex = -1;
-
-                var lingerTask = Task.Delay(_config.Linger, StoppingToken);
+                
+                var lingerTask = linger.ResetAndGiveAnotherWaitingTask();
 
                 while (lastItemIndex + 1 < _config.MaxItems)
                 {
@@ -71,15 +78,11 @@ public class AsyncBatchAccumulator<T> : RelayWorker<T>
                                 break;
 
                             batch[++lastItemIndex] = enumerator.Current;
-                            _waitItemsTask = enumerator.MoveNextAsync().AsTask();
+                            _waitItemsTask = enumerator.MoveNextAsync();
                             break;
                         }
                     }
-
-                    _ = lingerTask.IsCompleted
-                        ? await Task.WhenAny(_waitItemsTask, previousBatchProcessingTask)
-                        : await Task.WhenAny(_waitItemsTask, lingerTask);
-
+                    
                     if (lingerTask.IsCompleted && previousBatchProcessingTask.IsCompleted)
                         break;
 
@@ -89,7 +92,11 @@ public class AsyncBatchAccumulator<T> : RelayWorker<T>
                             break;
 
                         batch[++lastItemIndex] = enumerator.Current;
-                        _waitItemsTask = enumerator.MoveNextAsync().AsTask();
+                        _waitItemsTask = enumerator.MoveNextAsync();
+                    }
+                    else
+                    {
+                        await Task.Yield();
                     }
                 }
 
@@ -98,21 +105,36 @@ public class AsyncBatchAccumulator<T> : RelayWorker<T>
                     previousBatchProcessingTask = Task.CompletedTask;
                     continue;
                 }
-
-                var processingBatchTaskCompletionSource =
-                    new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                var batch1 = batch;
-                processingBatchTaskCompletionSource.Task.ContinueWith(t => _arrayPool.Return(batch1));
-
-                await _executor!.TellAsync((batch, lastItemIndex, processingBatchTaskCompletionSource), StoppingToken);
-
-                previousBatchProcessingTask = processingBatchTaskCompletionSource.Task;
+                
+                var signal = _signalPool.Get();
+                previousBatchProcessingTask = HandleBatchCleanupAsync(signal, batch);
+                
+                var tell = _executor!.TellAsync((batch, lastItemIndex, signal), StoppingToken);
+                if (!tell.IsCompleted)
+                    await tell;
             }
         }
         finally
         {
             await _executor!.StopAsync();
             await _executor.Awaiter;
+        }
+
+        return;
+
+        // ReSharper disable once AsyncVoidMethod
+        async Task HandleBatchCleanupAsync(Signal signal, T[] batch)
+        {
+            try
+            {
+                await signal.WaitAsync();
+            }
+            finally
+            {
+                signal.Reset();
+                _signalPool.Return(signal);
+                _arrayPool.Return(batch);
+            }
         }
     }
 

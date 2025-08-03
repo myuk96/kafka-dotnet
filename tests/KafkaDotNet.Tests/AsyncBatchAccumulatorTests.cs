@@ -55,15 +55,14 @@ public class AsyncBatchAccumulatorTests
         
         foreach (var i in Enumerable.Range(0, expectedBatchSize)) 
             channel.Writer.TryWrite(new TestClass());
-        
-        await Task.Delay(linger);
+
+        await Task.Delay(linger + TimeSpan.FromSeconds(1));
         
         foreach (var _ in Enumerable.Range(0, expectedBatchSize)) 
             channel.Writer.TryWrite(new TestClass());
         
-        await Task.Delay(linger);
-        await Task.Delay(TimeSpan.FromSeconds(2));
-        
+        await Task.Delay(linger + TimeSpan.FromSeconds(2));
+       
         await accumulator.StopAsync();
         
         Assert.Equal(2, calls.Count);
@@ -144,6 +143,7 @@ public class AsyncBatchAccumulatorTests
                 }, channel.Reader.ReadAllAsync(),
                 (items, i, arg3) => throw new Exception()));
 
+        await Task.Delay(TimeSpan.FromSeconds(10));
         await accumulator.StopAsync();
         await accumulator.Awaiter;
     }

@@ -4,7 +4,6 @@ using KafkaDotNet.Consumer;
 using KafkaDotNet.Consumer.Abstraction;
 using KafkaDotNet.Consumer.BatchAccumulator;
 using KafkaDotNet.Consumer.BatchAccumulator.Async;
-using KafkaDotNet.Consumer.PartitionCommitter.AsyncPartitionCommitter;
 using KafkaDotNet.Consumer.PartitionConsumer;
 using KafkaDotNet.Workers;
 using Microsoft.Extensions.DependencyInjection;

@@ -1,10 +1,11 @@
 using System.Threading.Channels;
 using Confluent.Kafka;
 using KafkaDotNet.Consumer.Abstraction;
+using KafkaDotNet.Helpers;
 using KafkaDotNet.Workers;
 using Microsoft.Extensions.Logging;
 
-namespace KafkaDotNet.Consumer.PartitionCommitter.AsyncPartitionCommitter;
+namespace KafkaDotNet.Consumer.PartitionCommitter.Async;
 
 public class AsyncPartitionEventCommitter<TKey, TValue> : WorkerBase<CommittedItem<TKey, TValue>>, 
     IEventCommitter<TKey, TValue>
@@ -14,7 +15,7 @@ public class AsyncPartitionEventCommitter<TKey, TValue> : WorkerBase<CommittedIt
     private readonly string _topicName;
     private readonly Partition _partition;
     private readonly AsyncPartitionCommitterConfig _configuration;
-    private Task<bool> _waitItemsTask = Task.FromResult(true);
+    private ValueTask<bool> _waitItemsTask = ValueTask.FromResult(true);
 
     public AsyncPartitionEventCommitter(IConsumerCommitter<TKey, TValue> committer, Partition partition,
         AsyncPartitionCommitterConfig configuration, ILogger<AsyncPartitionEventCommitter<TKey, TValue>> logger,
@@ -42,21 +43,20 @@ public class AsyncPartitionEventCommitter<TKey, TValue> : WorkerBase<CommittedIt
     {
         ConsumeResult<TKey, TValue>? lastItem = null;
         
-        var enumerator = input.GetAsyncEnumerator();
-        _waitItemsTask = enumerator.MoveNextAsync().AsTask();
+        var enumerator = input.GetAsyncEnumerator(StoppingToken);
+        _waitItemsTask = enumerator.MoveNextAsync();
+        var linger = new LingerSignal(_configuration.Linger);
 
         while (await _waitItemsTask && !StoppingToken.IsCancellationRequested)
         {
             try
             {
-                var lingerTask = Task.Delay(_configuration.Linger, StoppingToken);
+                var lingerTask = linger.ResetAndGiveAnotherWaitingTask();
                 var i = 0;
 
                 while (i < _configuration.MaxItems && !lingerTask.IsCompleted)
                 {
-                    var completedTask = await Task.WhenAny(_waitItemsTask, lingerTask);
-                                   
-                    if (completedTask == _waitItemsTask)
+                    if (_waitItemsTask.IsCompleted)
                     {
                         if (_waitItemsTask.Result == false)
                             break;
@@ -64,17 +64,19 @@ public class AsyncPartitionEventCommitter<TKey, TValue> : WorkerBase<CommittedIt
                         i++;
                         lastItem = enumerator.Current.Item;
 
-                        _waitItemsTask = enumerator.MoveNextAsync().AsTask();
+                        _waitItemsTask = enumerator.MoveNextAsync();
                         continue;
                     }
                     
-                    if (completedTask == lingerTask)
+                    if (_waitItemsTask.IsCompleted)
                     {
                         _logger.LogTrace(
                             "Linger timeout reached, committing messages {partitionId} {topic}", _partition.Value,
                             _topicName);
                         break;
                     }
+                    
+                    await Task.Yield();
                 }
             }
             catch (OperationCanceledException) when (StoppingToken.IsCancellationRequested)

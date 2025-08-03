@@ -1,6 +1,6 @@
 using Confluent.Kafka;
 using KafkaDotNet.Consumer.BatchAccumulator.Async;
-using KafkaDotNet.Consumer.PartitionCommitter.AsyncPartitionCommitter;
+using KafkaDotNet.Consumer.PartitionCommitter.Async;
 using KafkaDotNet.Consumer.TopicConsumer;
 using KafkaDotNet.Consumer.TopicConsumer.ConsumerBuilder;
 using KafkaDotNet.Consumer.TopicConsumer.Interceptors;

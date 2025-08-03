@@ -1,7 +1,7 @@
 using Confluent.Kafka;
 using FakeItEasy;
 using KafkaDotNet.Consumer.PartitionCommitter;
-using KafkaDotNet.Consumer.PartitionCommitter.AsyncPartitionCommitter;
+using KafkaDotNet.Consumer.PartitionCommitter.Async;
 using KafkaDotNet.Workers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

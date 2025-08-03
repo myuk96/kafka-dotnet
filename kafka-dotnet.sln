@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KafkaDotNet", "src\KafkaDotNet\KafkaDotNet.csproj", "{FAF704D7-3689-4583-A39F-F6D6CC7343D0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KafkaDotNet.Tests", "tests\KafkaDotNet.Tests\KafkaDotNet.Tests.csproj", "{75E8C902-178C-464D-AC7A-B1451B2A1774}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KafkaDotNet.Benchmarks", "src\KafkaDotNet.Benchmarks\KafkaDotNet.Benchmarks.csproj", "{35B06DF3-C4F8-4BC5-A7F7-404BA0642B0F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FAF704D7-3689-4583-A39F-F6D6CC7343D0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FAF704D7-3689-4583-A39F-F6D6CC7343D0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FAF704D7-3689-4583-A39F-F6D6CC7343D0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FAF704D7-3689-4583-A39F-F6D6CC7343D0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{75E8C902-178C-464D-AC7A-B1451B2A1774}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{75E8C902-178C-464D-AC7A-B1451B2A1774}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{75E8C902-178C-464D-AC7A-B1451B2A1774}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{75E8C902-178C-464D-AC7A-B1451B2A1774}.Release|Any CPU.Build.0 = Release|Any CPU
+		{35B06DF3-C4F8-4BC5-A7F7-404BA0642B0F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{35B06DF3-C4F8-4BC5-A7F7-404BA0642B0F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{35B06DF3-C4F8-4BC5-A7F7-404BA0642B0F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{35B06DF3-C4F8-4BC5-A7F7-404BA0642B0F}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
