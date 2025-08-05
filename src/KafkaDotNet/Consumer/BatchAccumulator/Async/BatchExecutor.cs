@@ -1,0 +1,31 @@
+using System.Threading.Channels;
+using KafkaDotNet.Helpers;
+using KafkaDotNet.Workers;
+
+namespace KafkaDotNet.Consumer.BatchAccumulator.Async;
+
+public class BatchExecutor<T> : WorkerBase<(T[], int, Signal ProcessingBatchTask)>
+{
+    private readonly Func<T[], int, CancellationToken, Task> _onExecution;
+    
+    public BatchExecutor(Func<T[], int, CancellationToken, Task> onExecution, 
+        Channel<(T[], int, Signal ProcessingBatchTask)> channel) : base(channel)
+    {
+        _onExecution = onExecution ?? throw new ArgumentNullException(nameof(onExecution));
+    }
+
+    protected override async Task ConsumeAsync(IAsyncEnumerable<(T[], int, Signal ProcessingBatchTask)> input)
+    {
+        await foreach (var item in input.WithCancellation(StoppingToken))
+        {
+            try
+            {
+                await _onExecution(item.Item1, item.Item2, StoppingToken);
+            }
+            finally
+            {
+                item.ProcessingBatchTask.SetCompleted();
+            }
+        }
+    }
+}
